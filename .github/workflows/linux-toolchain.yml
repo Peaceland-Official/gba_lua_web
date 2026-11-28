@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: i386/debian:bookworm
+      options: --dns 1.1.1.1 --dns 8.8.8.8
 
     steps:
       - name: Install build tools
