@@ -6,25 +6,27 @@ on:
 jobs:
   toolchain:
     runs-on: ubuntu-latest
-    container:
-      image: i386/debian:bookworm
-      options: --dns 1.1.1.1 --dns 8.8.8.8
 
     steps:
-      - name: Install build tools
+      - name: Install and test 32-bit compiler
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            gcc-arm-none-eabi binutils-arm-none-eabi \
-            libnewlib-arm-none-eabi \
-            build-essential python3 \
-            libpng-dev unzip git ca-certificates
+          docker run --rm --network host \
+            --platform linux/386 \
+            i386/debian:bookworm \
+            sh -ec '
+              apt-get update -o APT::Update::Error-Mode=any
+              apt-get install -y --no-install-recommends \
+                gcc-arm-none-eabi \
+                binutils-arm-none-eabi \
+                libnewlib-arm-none-eabi \
+                build-essential python3 \
+                libpng-dev unzip git ca-certificates
 
-      - name: Test compiler
-        run: |
-          arm-none-eabi-gcc --version
-          make --version
-          python3 --version
-          echo 'int test(void) { return 42; }' > test.c
-          arm-none-eabi-gcc -mcpu=arm7tdmi -mthumb -c test.c -o test.o
-          arm-none-eabi-objdump -f test.o
+              arm-none-eabi-gcc --version
+              make --version
+              python3 --version
+
+              echo "int test(void) { return 42; }" > test.c
+              arm-none-eabi-gcc -mcpu=arm7tdmi -mthumb -c test.c -o test.o
+              arm-none-eabi-objdump -f test.o
+            '
