@@ -6,9 +6,37 @@ on:
 jobs:
   toolchain:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Test 32-bit Linux environment
+      - name: Build 32-bit GBA toolchain
         run: |
-          docker run --rm --platform linux/386 \
+          docker run --name robobuild \
+            --platform linux/386 \
             i386/debian:bookworm \
-            sh -c 'uname -m; getconf LONG_BIT; cat /etc/os-release'
+            sh -ec '
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                gcc-arm-none-eabi \
+                binutils-arm-none-eabi \
+                libnewlib-arm-none-eabi \
+                build-essential \
+                python3 git unzip \
+                libpng-dev zlib1g-dev
+              arm-none-eabi-gcc --version
+              make --version
+              echo "int main(void){return 0;}" > /tmp/test.c
+              arm-none-eabi-gcc -mcpu=arm7tdmi -mthumb \
+                -c /tmp/test.c -o /tmp/test.o
+              test -s /tmp/test.o
+              apt-get clean
+            '
+
+      - name: Package Linux filesystem
+        run: |
+          docker export robobuild | gzip > robobuild-rootfs.tar.gz
+
+      - name: Upload toolchain
+        uses: actions/upload-artifact@v4
+        with:
+          name: robobuild-toolchain
+          path: robobuild-rootfs.tar.gz
