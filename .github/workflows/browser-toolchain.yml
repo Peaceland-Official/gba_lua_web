@@ -10,7 +10,7 @@ jobs:
     steps:
       - name: Build 32-bit GBA toolchain
         run: |
-          docker run --name robobuild \
+          docker run --name robobuild --network host \
             --platform linux/386 \
             i386/debian:bookworm \
             sh -ec '
