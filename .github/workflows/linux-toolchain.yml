@@ -1,0 +1,29 @@
+name: RoboBuild Linux Toolchain
+
+on:
+  workflow_dispatch:
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-latest
+    container:
+      image: i386/debian:bookworm
+
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi binutils-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            build-essential python3 \
+            libpng-dev unzip git ca-certificates
+
+      - name: Test compiler
+        run: |
+          arm-none-eabi-gcc --version
+          make --version
+          python3 --version
+          echo 'int test(void) { return 42; }' > test.c
+          arm-none-eabi-gcc -mcpu=arm7tdmi -mthumb -c test.c -o test.o
+          arm-none-eabi-objdump -f test.o
