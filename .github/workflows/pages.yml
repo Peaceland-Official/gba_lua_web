@@ -20,7 +20,10 @@ jobs:
           node-version: '22'
       - uses: actions/configure-pages@v5
       - run: npm install
-      - run: npm run build -- --base=./
+      - name: Fix compiler asset paths
+        run: |
+          find src -type f \( -name '*.js' -o -name '*.jsx' \) -exec sed -i 's|/gba/|/gba_lua_web/gba/|g' {} +
+      - run: npm run build -- --base=/gba_lua_web/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
