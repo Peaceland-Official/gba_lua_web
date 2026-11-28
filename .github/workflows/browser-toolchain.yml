@@ -8,6 +8,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Test host network
+        run: |
+          getent hosts deb.debian.org
+          curl -fIL https://deb.debian.org/debian/dists/bookworm/Release
       - name: Build 32-bit GBA toolchain
         run: |
           docker run --name robobuild --network host \
