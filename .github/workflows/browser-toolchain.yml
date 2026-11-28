@@ -14,7 +14,7 @@ jobs:
             --platform linux/386 \
             i386/debian:bookworm \
             sh -ec '
-              apt-get update
+              apt-get -o APT::Update::Error-Mode=any update
               apt-get install -y --no-install-recommends \
                 gcc-arm-none-eabi \
                 binutils-arm-none-eabi \
