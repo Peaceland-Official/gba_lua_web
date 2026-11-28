@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>RoboBuild Emerald</title>
+
+<style>
+
+body {
+
+  background: #171827;
+
+  color: white;
+
+  font-family: system-ui;
+
+  text-align: center;
+
+  padding: 30px;
+
+}
+
+button, input {
+
+  background: #343650;
+
+  color: white;
+
+  padding: 16px;
+
+  border: none;
+
+  border-radius: 12px;
+
+  margin: 10px;
+
+}
+
+pre {
+
+  white-space: pre-wrap;
+
+  background: #242538;
+
+  padding: 20px;
+
+  border-radius: 12px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>🤖 RoboBuild</h1>
+
+<h2>Emerald Edition</h2>
+
+<p>Import your ROBOMON source ZIP.</p>
+
+<input type="file" id="zip" accept=".zip">
+
+<button onclick="inspect()">Import ROBOMON</button>
+
+<pre id="status">Waiting for repository...</pre>
+
+<script>
+
+async function inspect() {
+
+  const file = document.getElementById("zip").files[0];
+
+  const status = document.getElementById("status");
+
+  if (!file) {
+
+    status.textContent = "Choose a ZIP first!";
+
+    return;
+
+  }
+
+  try {
+
+    const buffer = await file.arrayBuffer();
+
+    const view = new DataView(buffer);
+
+    let p = buffer.byteLength - 22;
+
+    const min = Math.max(0, buffer.byteLength - 65557);
+
+    while (p >= min && view.getUint32(p, true) !== 0x06054b50) {
+
+      p--;
+
+    }
+
+    if (p < min) throw new Error("Invalid ZIP");
+
+    const count = view.getUint16(p + 10, true);
+
+    p = view.getUint32(p + 16, true);
+
+    const names = [];
+
+    for (let i = 0; i < count; i++) {
+
+      if (view.getUint32(p, true) !== 0x02014b50) {
+
+        throw new Error("Invalid ZIP directory");
+
+      }
+
+      const length = view.getUint16(p + 28, true);
+
+      names.push(new TextDecoder().decode(
+
+        new Uint8Array(buffer, p + 46, length)
+
+      ));
+
+      p += 46 + length
+
+        + view.getUint16(p + 30, true)
+
+        + view.getUint16(p + 32, true);
+
+    }
+
+    const required = [
+
+      "Makefile",
+
+      "make_tools.mk",
+
+      "charmap.txt",
+
+      "src/shop.c"
+
+    ];
+
+    status.textContent =
+
+      "ZIP: " + file.name + "\n" +
+
+      "Entries: " + names.length + "\n\n" +
+
+      required.map(name =>
+
+        (names.some(n => n === name || n.endsWith("/" + name))
+
+          ? "FOUND: " : "MISSING: ") + name
+
+      ).join("\n") +
+
+      "\n\nC files: " +
+
+      names.filter(n => n.endsWith(".c")).length +
+
+      "\n\nCompiler integration pending.";
+
+  } catch (error) {
+
+    status.textContent = error.message;
+
+  }
+
+}
+
+</script>
+
+</body>
+
+</html>
