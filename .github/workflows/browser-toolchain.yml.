@@ -1,0 +1,14 @@
+name: RoboBuild Browser Toolchain
+
+on:
+  workflow_dispatch:
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test 32-bit Linux environment
+        run: |
+          docker run --rm --platform linux/386 \
+            i386/debian:bookworm \
+            sh -c 'uname -m; getconf LONG_BIT; cat /etc/os-release'
