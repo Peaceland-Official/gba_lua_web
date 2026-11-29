@@ -8,7 +8,7 @@
 //      (SDK asset-headers in a worker) matches the CLI exactly.
 // Run: node test/browser-build.mjs   (starts vite dev internally)
 import { spawn, execFileSync } from "node:child_process";
-import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -107,6 +107,12 @@ try {
     console.error(`FAIL: starfall browser ROM differs from CLI --sheet ROM (${sfWebRom.length} vs ${sfCliRom.length} bytes)`);
   } else {
     console.log("PASS: starfall (sheet + sound) browser ROM is byte-identical to the CLI ROM");
+  }
+  if (!failed && process.env.ROBOBUILD_ROM_DIR) {
+    const dir = path.resolve(process.env.ROBOBUILD_ROM_DIR);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, "hello.gba"), webRom);
+    await writeFile(path.join(dir, "starfall.gba"), sfWebRom);
   }
 } finally {
   await browser.close();
