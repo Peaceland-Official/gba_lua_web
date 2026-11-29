@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const HERE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const require = createRequire(import.meta.url);
@@ -61,7 +61,10 @@ const ready = await new Promise((resolve) => {
 if (!ready) { killVite(); throw new Error("vite dev did not start:\n" + viteOut); }
 
 let failed = false;
-const browser = await chromium.launch();
+const engine = process.env.ROBOBUILD_BROWSER || "chromium";
+if (!["chromium", "webkit"].includes(engine)) { killVite(); throw new Error(`Unknown browser: ${engine}`); }
+console.log(`Browser engine: ${engine}`);
+const browser = await ({ chromium, webkit })[engine].launch();
 try {
   const page = await browser.newPage();
   page.on("console", (m) => { if (m.type() === "error") console.log("[page]", m.text()); });
