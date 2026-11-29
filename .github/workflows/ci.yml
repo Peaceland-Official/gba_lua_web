@@ -38,4 +38,14 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: browser gates (byte-identical build + emulator boot smoke)
+        env:
+          ROBOBUILD_ROM_DIR: ${{ runner.temp }}/robobuild-roms
         run: npm test
+
+      - name: Upload browser-built test ROMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: robobuild-test-roms
+          path: ${{ runner.temp }}/robobuild-roms/*.gba
+          if-no-files-found: error
+          retention-days: 14
