@@ -45,7 +45,10 @@ console.log(`CLI starfall ROM (--sheet): ${sfCliRom.length} bytes`);
 // spawn the vite bin directly (not via npx — killing the npx wrapper strands
 // the real vite child and leaks the port), detached so we can kill the group.
 const viteBin = path.join(HERE, "node_modules", ".bin", "vite");
-const vite = spawn(viteBin, ["--port", "5273", "--strictPort"], {
+const hosted = process.env.ROBOBUILD_HOSTED_PREVIEW === "1";
+const base = hosted ? "/gba_lua_web/" : "/";
+const viteArgs = hosted ? ["preview", "--base", base] : [];
+const vite = spawn(viteBin, [...viteArgs, "--port", "5273", "--strictPort"], {
   cwd: HERE, stdio: ["ignore", "pipe", "pipe"], detached: true,
 });
 const killVite = () => { try { process.kill(-vite.pid, "SIGTERM"); } catch { try { vite.kill(); } catch { /* gone */ } } };
@@ -68,7 +71,7 @@ const browser = await ({ chromium, webkit })[engine].launch();
 try {
   const page = await browser.newPage();
   page.on("console", (m) => { if (m.type() === "error") console.log("[page]", m.text()); });
-  await page.goto("http://localhost:5273/", { waitUntil: "load" });
+  await page.goto(`http://localhost:5273${base}`, { waitUntil: "load" });
   await page.waitForFunction(() => !!window.__gbaluaWeb, { timeout: 15000 });
 
   // gate 1: byte-identical
