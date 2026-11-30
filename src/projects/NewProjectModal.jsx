@@ -50,7 +50,7 @@ export function NewProjectModal({ onClone, onBlank, onClose, dismissable = true 
           {examples.map((ex) => (
             <div className="newproj-card" key={ex.id}>
               {ex.thumb
-                ? <img className="newproj-thumb" src={`/gba/examples/${ex.id}/thumb.png`} alt={`${ex.name} screenshot`} width="240" height="160" />
+                ? <img className="newproj-thumb" src={`${import.meta.env.BASE_URL}gba/examples/${ex.id}/thumb.png`} alt={`${ex.name} screenshot`} width="240" height="160" />
                 : <div className="newproj-thumb blank" aria-hidden="true" />}
               <div className="newproj-name">{ex.name}</div>
               <div className="newproj-blurb">{ex.blurb ?? ""}</div>
