@@ -118,9 +118,13 @@ try {
   // The default project may differ from Hello, so compare against buildCurrent.
   if (hosted) {
     const play = page.getByRole("button", { name: "▶ Play", exact: true });
+    await page.getByRole("button", { name: "Create", exact: true }).click({ timeout: 120000 });
+    await page.waitForFunction(() => window.__gbaluaWeb.getSource()?.includes("function _draw"), { timeout: 30000 });
+    await page.evaluate(src => window.__gbaluaWeb.setSource(src), source);
+    await page.waitForFunction(src => window.__gbaluaWeb.getSource() === src, source);
     await play.waitFor({ timeout: 120000 });
     const current = await page.evaluate(() => window.__gbaluaWeb.buildCurrent());
-    if (!current.ok) throw new Error("current project build failed");
+    if (!current.ok) throw new Error("current project build failed: " + current.log);
     await play.click({ timeout: 120000 });
     const exportButton = page.getByRole("button", { name: ".gba", exact: true });
     const [download] = await Promise.all([
