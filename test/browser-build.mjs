@@ -114,6 +114,27 @@ try {
   } else {
     console.log("PASS: starfall (sheet + sound) browser ROM is byte-identical to the CLI ROM");
   }
+  // Exercise the real toolbar download, not just the test-hook ROM bytes.
+  // The default project may differ from Hello, so compare against buildCurrent.
+  if (hosted) {
+    const play = page.getByRole("button", { name: "▶ Play", exact: true });
+    await play.waitFor({ timeout: 120000 });
+    const current = await page.evaluate(() => window.__gbaluaWeb.buildCurrent());
+    if (!current.ok) throw new Error("current project build failed");
+    await play.click({ timeout: 120000 });
+    const exportButton = page.getByRole("button", { name: ".gba", exact: true });
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 120000 }),
+      exportButton.click({ timeout: 120000 }),
+    ]);
+    if (!download.suggestedFilename().endsWith(".gba")) throw new Error("incorrect ROM filename");
+    const exported = await readFile(await download.path());
+    // buildCurrent returns the native compiler result (Uint8Array).
+    if (!exported.equals(Buffer.from(Object.values(current.rom)))) {
+      throw new Error("toolbar download differs from current project ROM");
+    }
+    console.log("PASS: production toolbar .gba download matches compiler bytes");
+  }
   if (!failed && process.env.ROBOBUILD_ROM_DIR) {
     const dir = path.resolve(process.env.ROBOBUILD_ROM_DIR);
     await mkdir(dir, { recursive: true });
