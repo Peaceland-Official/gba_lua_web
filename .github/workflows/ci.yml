@@ -64,3 +64,23 @@ jobs:
         env:
           ROBOBUILD_BROWSER: webkit
         run: node test/browser-build.mjs
+
+  hosted-webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build with the same asset paths as Pages
+        run: |
+          find src -type f \( -name '*.js' -o -name '*.jsx' \) -exec sed -i 's|/gba/|/gba_lua_web/gba/|g' {} +
+          npm run build -- --base=/gba_lua_web/
+      - run: npx playwright install --with-deps webkit
+      - name: Production subpath compilation and emulator smoke
+        env:
+          ROBOBUILD_BROWSER: webkit
+          ROBOBUILD_HOSTED_PREVIEW: "1"
+        run: node test/browser-build.mjs
