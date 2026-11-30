@@ -8,7 +8,7 @@ let cached = null;
 
 export async function loadExamples() {
   if (cached) return cached;
-  const r = await fetch("/gba/examples.json");
+  const r = await fetch(`${import.meta.env.BASE_URL}gba/examples.json`);
   if (!r.ok) throw new Error(`fetch examples.json: ${r.status}`);
   cached = await r.json();
   return cached;
@@ -23,7 +23,7 @@ export async function loadExampleFiles(example) {
   const files = { "main.lua": example.source };
   const SLOT_FILE = { sheet: "sheet.png", map: "map.png", mode7: "mode7.png" };
   for (const [slot, file] of Object.entries(example.assets ?? {})) {
-    const r = await fetch(`/gba/examples/${example.id}/${file}`);
+    const r = await fetch(`${import.meta.env.BASE_URL}gba/examples/${example.id}/${file}`);
     if (!r.ok) throw new Error(`fetch example asset ${file}: ${r.status}`);
     files[SLOT_FILE[slot] ?? file] = new Uint8Array(await r.arrayBuffer());
   }
