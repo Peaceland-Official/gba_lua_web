@@ -8,12 +8,12 @@
 //      (SDK asset-headers in a worker) matches the CLI exactly.
 // Run: node test/browser-build.mjs   (starts vite dev internally)
 import { spawn, execFileSync } from "node:child_process";
-import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const HERE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const require = createRequire(import.meta.url);
@@ -45,7 +45,10 @@ console.log(`CLI starfall ROM (--sheet): ${sfCliRom.length} bytes`);
 // spawn the vite bin directly (not via npx — killing the npx wrapper strands
 // the real vite child and leaks the port), detached so we can kill the group.
 const viteBin = path.join(HERE, "node_modules", ".bin", "vite");
-const vite = spawn(viteBin, ["--port", "5273", "--strictPort"], {
+const hosted = process.env.ROBOBUILD_HOSTED_PREVIEW === "1";
+const base = hosted ? "/gba_lua_web/" : "/";
+const viteArgs = hosted ? ["preview", "--base", base] : [];
+const vite = spawn(viteBin, [...viteArgs, "--port", "5273", "--strictPort"], {
   cwd: HERE, stdio: ["ignore", "pipe", "pipe"], detached: true,
 });
 const killVite = () => { try { process.kill(-vite.pid, "SIGTERM"); } catch { try { vite.kill(); } catch { /* gone */ } } };
@@ -61,11 +64,14 @@ const ready = await new Promise((resolve) => {
 if (!ready) { killVite(); throw new Error("vite dev did not start:\n" + viteOut); }
 
 let failed = false;
-const browser = await chromium.launch();
+const engine = process.env.ROBOBUILD_BROWSER || "chromium";
+if (!["chromium", "webkit"].includes(engine)) { killVite(); throw new Error(`Unknown browser: ${engine}`); }
+console.log(`Browser engine: ${engine}`);
+const browser = await ({ chromium, webkit })[engine].launch();
 try {
   const page = await browser.newPage();
   page.on("console", (m) => { if (m.type() === "error") console.log("[page]", m.text()); });
-  await page.goto("http://localhost:5273/", { waitUntil: "load" });
+  await page.goto(`http://localhost:5273${base}`, { waitUntil: "load" });
   await page.waitForFunction(() => !!window.__gbaluaWeb, { timeout: 15000 });
 
   // gate 1: byte-identical
@@ -107,6 +113,37 @@ try {
     console.error(`FAIL: starfall browser ROM differs from CLI --sheet ROM (${sfWebRom.length} vs ${sfCliRom.length} bytes)`);
   } else {
     console.log("PASS: starfall (sheet + sound) browser ROM is byte-identical to the CLI ROM");
+  }
+  // Exercise the real toolbar download, not just the test-hook ROM bytes.
+  // The default project may differ from Hello, so compare against buildCurrent.
+  if (hosted) {
+    const play = page.getByRole("button", { name: "▶ Play", exact: true });
+    await page.getByRole("button", { name: "Create", exact: true }).click({ timeout: 120000 });
+    await page.waitForFunction(() => window.__gbaluaWeb.getSource()?.includes("function _draw"), { timeout: 30000 });
+    await page.evaluate(src => window.__gbaluaWeb.setSource(src), source);
+    await page.waitForFunction(src => window.__gbaluaWeb.getSource() === src, source);
+    await play.waitFor({ timeout: 120000 });
+    const current = await page.evaluate(() => window.__gbaluaWeb.buildCurrent());
+    if (!current.ok) throw new Error("current project build failed: " + current.log);
+    await play.click({ timeout: 120000 });
+    const exportButton = page.getByRole("button", { name: ".gba", exact: true });
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 120000 }),
+      exportButton.click({ timeout: 120000 }),
+    ]);
+    if (!download.suggestedFilename().endsWith(".gba")) throw new Error("incorrect ROM filename");
+    const exported = await readFile(await download.path());
+    // buildCurrent returns the native compiler result (Uint8Array).
+    if (!exported.equals(Buffer.from(Object.values(current.rom)))) {
+      throw new Error("toolbar download differs from current project ROM");
+    }
+    console.log("PASS: production toolbar .gba download matches compiler bytes");
+  }
+  if (!failed && process.env.ROBOBUILD_ROM_DIR) {
+    const dir = path.resolve(process.env.ROBOBUILD_ROM_DIR);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, "hello.gba"), webRom);
+    await writeFile(path.join(dir, "starfall.gba"), sfWebRom);
   }
 } finally {
   await browser.close();

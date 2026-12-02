@@ -17,9 +17,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: 24
+          cache: npm
       - uses: actions/configure-pages@v5
-      - run: npm install
+      - run: npm ci
       - name: Fix compiler asset paths
         run: |
           find src -type f \( -name '*.js' -o -name '*.jsx' \) -exec sed -i 's|/gba/|/gba_lua_web/gba/|g' {} +
@@ -33,5 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v4
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4

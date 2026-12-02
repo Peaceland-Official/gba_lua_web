@@ -38,4 +38,49 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: browser gates (byte-identical build + emulator boot smoke)
+        env:
+          ROBOBUILD_ROM_DIR: ${{ runner.temp }}/robobuild-roms
         run: npm test
+
+      - name: Upload browser-built test ROMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: robobuild-test-roms
+          path: ${{ runner.temp }}/robobuild-roms/*.gba
+          if-no-files-found: error
+          retention-days: 14
+
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - name: WebKit ROM compilation and emulator smoke
+        env:
+          ROBOBUILD_BROWSER: webkit
+        run: node test/browser-build.mjs
+
+  hosted-webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build with the same asset paths as Pages
+        run: |
+          find src -type f \( -name '*.js' -o -name '*.jsx' \) -exec sed -i 's|/gba/|/gba_lua_web/gba/|g' {} +
+          npm run build -- --base=/gba_lua_web/
+      - run: npx playwright install --with-deps webkit
+      - name: Production subpath compilation and emulator smoke
+        env:
+          ROBOBUILD_BROWSER: webkit
+          ROBOBUILD_HOSTED_PREVIEW: "1"
+        run: node test/browser-build.mjs
